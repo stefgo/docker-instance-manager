@@ -13,3 +13,6 @@ config.yaml
 # MkDocs build output (mkdocs.yml)
 site
 .venv-docs
+
+# Local Claude Code settings
+.claude/settings.local.json
