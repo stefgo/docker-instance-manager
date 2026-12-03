@@ -35,8 +35,9 @@ function pickLogLevel(value: unknown, source: string): string | undefined {
 /**
  * The raw file with the environment laid over it, ready for the schema.
  *
- * Two kinds of value are settled here rather than in the schema. `DIM_CLIENT_PORT` wins over
- * the file, so a container can move the agent's port without a mounted config file. And the
+ * Two kinds of value are settled here rather than in the schema. `DIM_CLIENT_PORT` and
+ * `DIM_CLIENT_HOST` win over the file, so a container can move the agent's port and address
+ * without a mounted config file. And the
  * two tolerated settings -- `logLevel` and `allowSelfSignedCertificates` -- lose a wrong
  * value with a warning here, so the schema behind this can stay strict about everything it
  * does see.
@@ -51,6 +52,12 @@ function prepare(raw: unknown): Record<string, unknown> {
     if (port) out.listenPort = port;
     // An empty `listenPort:` is a key the operator left blank, not a port of zero.
     if (out.listenPort === null || out.listenPort === "") delete out.listenPort;
+
+    // The address follows the port: the environment wins, and a blank value is no address.
+    const host = process.env.DIM_CLIENT_HOST?.trim();
+    if (host) out.listenHost = host;
+    if (typeof out.listenHost === "string") out.listenHost = out.listenHost.trim();
+    if (out.listenHost === null || out.listenHost === "") delete out.listenHost;
 
     // The file wins over LOG_LEVEL, which is the order this has always had: the variable is
     // the fallback for an agent whose config.yaml says nothing about logging.
