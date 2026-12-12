@@ -14,3 +14,4 @@ Nothing inside an HTML comment is published.
 
 - Locked dependencies refreshed to the newest versions their ranges allow
 - `dotenv` 17.4.2 → 18.0.10
+- `@stefgo/react-ui-components` 4.12.0 → 4.12.1
