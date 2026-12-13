@@ -1,3 +1,35 @@
+## [1.10.1](https://github.com/stefgo/docker-instance-manager/compare/v1.10.0...v1.10.1) (2026-12-13)
+
+### Bind the agent to one address
+
+An agent on a host with several interfaces can now listen on one of them only: set
+`listenHost` in its `config.yaml`, or `DIM_CLIENT_HOST`, to an IPv4 or IPv6 address. The
+variable wins over the file, as `DIM_CLIENT_PORT` does for the port. Without it the agent
+listens on every interface, as before. In outbound mode the client's target address on the
+server has to name that address; the container's health check follows it by itself.
+
+### Dependency updates
+
+- Locked dependencies refreshed to the newest versions their ranges allow
+- `dotenv` 17.4.2 → 18.0.10
+- `@stefgo/react-ui-components` 4.12.0 → 4.12.1
+- `@fastify/static` 10.1.12 → 11.0.0
+
+### Features
+
+* **client:** Listen on one configured address ([483bd1b](https://github.com/stefgo/docker-instance-manager/commit/483bd1ba412b5bdce562aa774de602b2fa3655ab))
+
+### Bug Fixes
+
+* **deps:** lock file maintenance ([#22](https://github.com/stefgo/docker-instance-manager/issues/22)) ([aac95b1](https://github.com/stefgo/docker-instance-manager/commit/aac95b1b41aa3c7769f9c14b8978240bd9502a69))
+* **deps:** update dependency @fastify/static to v11 ([#27](https://github.com/stefgo/docker-instance-manager/issues/27)) ([9824c34](https://github.com/stefgo/docker-instance-manager/commit/9824c34694358e16251d1cec34e4ec81dfb637d2))
+* **deps:** update dependency @stefgo/react-ui-components to v4.12.1 ([#23](https://github.com/stefgo/docker-instance-manager/issues/23)) ([5d3ed1d](https://github.com/stefgo/docker-instance-manager/commit/5d3ed1ddb96f3e0b2d44330dcda20ccba0b8e687))
+* **deps:** update dependency dotenv to v18 ([#21](https://github.com/stefgo/docker-instance-manager/issues/21)) ([9c86412](https://github.com/stefgo/docker-instance-manager/commit/9c864126d81c3e2ad954195dabf8a7824c5a5e8b))
+
+### Dependencies
+
+* **deps:** bump minimatch from 11.0.9 to 11.0.13 ([#30](https://github.com/stefgo/docker-instance-manager/issues/30)) ([8d1848e](https://github.com/stefgo/docker-instance-manager/commit/8d1848e938c87351d072b230cb83283d819997b7))
+
 ## [1.10.0](https://github.com/stefgo/docker-instance-manager/compare/v1.9.0...v1.10.0) (2026-11-25)
 
 ### A project for what the others leave
