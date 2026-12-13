@@ -97,6 +97,7 @@ identity with a `serverUrl` is `inbound` (the agent dials), an identity without 
 | `allowPrivateRegistries` | Let the auto-update's registry checks reach a private address (loopback, RFC 1918, `fc00::/7`), for a registry on the LAN. Default `false`. Link-local addresses stay refused, redirects included. |
 | `allowedNetworks` | IPv4 addresses or CIDR networks the server may dial `/ws/register` and `/ws/agent` from. Empty (default) allows every address. |
 | `listenPort` | Port of the local web server (default `3001`). `DIM_CLIENT_PORT` wins over it. |
+| `listenHost` | The one IP address (IPv4 or IPv6) the local web server listens on (default: unset, every interface). A host name is refused at startup. `DIM_CLIENT_HOST` wins over it. |
 | `enableStatusPage` | Serve `/status` (default `true`). |
 | `enableRegisterPage` | Serve `/register` and accept `POST /api/register` while the agent is unregistered (default `true`). Both close once it has an identity. |
 
@@ -154,7 +155,7 @@ What makes the capability mechanism one-directional is an assumption about who i
 
 ### 3. Local Web Server (`src/web/server.ts`)
 
-A local Fastify HTTP server, used for initial setup and status monitoring. It listens on `listenPort` from `config.yaml` (default **3001**), which `DIM_CLIENT_PORT` overrides. The port matters beyond the web UI: in outbound mode the server dials `/ws/register` and `/ws/agent` on it, so a moved port has to be reflected in the client's target address on the server side.
+A local Fastify HTTP server, used for initial setup and status monitoring. It listens on `listenPort` from `config.yaml` (default **3001**), which `DIM_CLIENT_PORT` overrides, on every interface unless `listenHost` (or `DIM_CLIENT_HOST`) names one IP address. The port matters beyond the web UI: in outbound mode the server dials `/ws/register` and `/ws/agent` on it, so a moved port has to be reflected in the client's target address on the server side.
 
 #### Serving it over TLS
 
@@ -185,7 +186,7 @@ Settled at startup from `config.yaml` (`getWebRoutes()`):
 | `/register`, `POST /api/register` | `enableRegisterPage` (default `true`); closed once the agent is registered |
 | `/`, `/api/status/server`, `/api/status/auth`, the static files | either page is enabled |
 | `/ws/register`, `/ws/agent` | outbound mode: no `serverUrl` |
-| `/api/health` | the agent runs in its container image (`DIM_CONTAINER=true`); answers loopback only |
+| `/api/health` | the agent runs in its container image (`DIM_CONTAINER=true`); answers this machine only |
 
 A `serverUrl` means inbound mode, which needs no route here — the agent dials the server.
 Without one, an unregistered agent waits on `/ws/register` for the server to register it
@@ -202,7 +203,7 @@ then shows how to start over instead of a link to the register page.
 
 The static handler leaves out the HTML file of a disabled or closed page, so `/status.html` is not a
 way around `enableStatusPage: false`. With no page and no outbound mode, the server
-binds `127.0.0.1` for the health route alone; outside the container it then does not start
+binds `127.0.0.1` for the health route alone, whatever `listenHost` says; outside the container it then does not start
 at all, and says so in the log.
 
 **Pages:**
@@ -224,7 +225,7 @@ at all, and says so in the log.
 | `/api/status/server`         | GET    | Checks if the configured server is reachable via `GET {serverUrl}/api/v1/ping`. Takes no address from the caller: it needs no login, and an `?url=` it used to accept let anyone who could reach the port have the agent probe its network. |
 | `/api/status/auth`           | GET    | Returns `{hasAuthToken, statusPage}` — whether the agent is registered, and whether the register page may link on to the status page. |
 | `/api/status/connection`     | GET    | Returns `{connected: boolean}` (live WebSocket state).               |
-| `/api/health`                | GET    | Liveness for the image's `HEALTHCHECK`: `{status: "ok"}` while the agent process answers. Independent of the server connection. Served only in the container image and only to loopback; `404` for everyone else. |
+| `/api/health`                | GET    | Liveness for the image's `HEALTHCHECK`: `{status: "ok"}` while the agent process answers. Independent of the server connection. Served only in the container image and only to this machine — loopback, or with `listenHost` the bound address to itself; `404` for everyone else. |
 | `/api/connect`               | POST   | Attempts to establish a WebSocket connection to the configured server. While a handshake is under way, further calls wait for that one instead of starting over, so calling it in a loop cannot keep a disconnected agent offline. |
 | `/api/register`              | POST   | Performs registration: checks the setup PIN, then calls `POST {serverUrl}/api/v1/register`. Body `{url, token, pin}`; `400` names the invalid field (`url` must be http or https), `403` on a wrong PIN. Every error carries `stage` — `input` (form or PIN, nothing was sent), `server` (`502`, nothing answered at the URL) or `register` (a server answered and refused) — which the register page uses in place of a separate reachability check. Only available while `enableRegisterPage` is not `false`, and `404` once the agent is registered. |
 
@@ -493,7 +494,7 @@ used; how to set it up is in [Clients](guide/clients.md#rolling-out-without-read
 ### Setup PIN (`src/core/SetupPin.ts`)
 
 `POST /api/register` and `/ws/register` decide which server the agent obeys from then on —
-and with it, who controls the host's Docker socket. Both listen on every interface, so they
+and with it, who controls the host's Docker socket. Both listen on every interface unless `listenHost` names one, so they
 are guarded by a PIN that is printed to the agent's log once the web server listens:
 
 ```

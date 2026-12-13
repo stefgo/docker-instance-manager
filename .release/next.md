@@ -10,6 +10,14 @@ dev keeps the text; the stable release from main empties this file again.
 Nothing inside an HTML comment is published.
 -->
 
+### Bind the agent to one address
+
+An agent on a host with several interfaces can now listen on one of them only: set
+`listenHost` in its `config.yaml`, or `DIM_CLIENT_HOST`, to an IPv4 or IPv6 address. The
+variable wins over the file, as `DIM_CLIENT_PORT` does for the port. Without it the agent
+listens on every interface, as before. In outbound mode the client's target address on the
+server has to name that address; the container's health check follows it by itself.
+
 ### Dependency updates
 
 - Locked dependencies refreshed to the newest versions their ranges allow

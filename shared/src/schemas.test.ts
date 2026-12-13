@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    AgentConfigSchema,
     AgentStatusSchema,
     AutoUpdatePolicySchema,
     DockerActionRequestSchema,
@@ -73,5 +74,21 @@ describe("AgentStatusSchema", () => {
     it("takes the auto-prune state", () => {
         const autoPrune = { lastRun: "2026-10-28T04:00:01.000Z", nextRun: "2026-10-29T04:00:00.000Z", runningSince: null };
         expect(AgentStatusSchema.parse({ autoUpdate, autoPrune, docker: null }).autoPrune).toEqual(autoPrune);
+    });
+});
+
+describe("AgentConfigSchema listenHost", () => {
+    it("is absent by default", () => {
+        expect(AgentConfigSchema.parse({}).listenHost).toBeUndefined();
+    });
+
+    it("takes an IPv4 or IPv6 address", () => {
+        expect(AgentConfigSchema.parse({ listenHost: "192.168.1.5" }).listenHost).toBe("192.168.1.5");
+        expect(AgentConfigSchema.parse({ listenHost: "fd00::5" }).listenHost).toBe("fd00::5");
+    });
+
+    it("refuses a host name", () => {
+        const parsed = AgentConfigSchema.safeParse({ listenHost: "docker-host" });
+        expect(parsed.error?.issues.map((issue) => issue.path)).toEqual([["listenHost"]]);
     });
 });

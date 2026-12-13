@@ -90,7 +90,10 @@ docker logs -f dim-client
 
 ## Changing the port
 
-`DIM_SERVER_PORT` / `port` and `DIM_CLIENT_PORT` / `listenPort` move the listen ports. Move the
+`DIM_SERVER_PORT` / `port` and `DIM_CLIENT_PORT` / `listenPort` move the listen ports.
+`DIM_CLIENT_HOST` / `listenHost` binds the agent to one IP address instead of every interface;
+in outbound mode the client's target address has to name that address, and the agent's health
+check follows it by itself. Move the
 compose port mapping with them, and on the other side:
 
 - a moved **server** port changes every agent's server URL — edit `serverUrl` in each agent's

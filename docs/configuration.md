@@ -99,6 +99,7 @@ directory, not here.
 | `logLevel` | `info` | `debug`, `info`, `warn`, `error`. `LOG_LEVEL` wins. |
 | `dockerSocket` | auto-detected | Path to the Docker socket. |
 | `listenPort` | `3001` | Port of the agent's web server — its local pages and, in outbound mode, what the server dials. `DIM_CLIENT_PORT` wins. |
+| `listenHost` | every interface | The one IP address (IPv4 or IPv6) the agent's web server listens on. A host name is refused at startup. In outbound mode the client's target address must name it. `DIM_CLIENT_HOST` wins. |
 | `tls.cert` / `tls.key` | — | Serve the web server over HTTPS. Needed for `wss://` in outbound mode; see [TLS](security.md#tls). |
 | `allowSelfSignedCertificates` | `false` | Accept a server certificate that does not validate. Needed for a server with a self-signed certificate. |
 | `allowPrivateRegistries` | `false` | Let the auto-update's registry checks reach a private address, for a registry on the LAN. Same rule as the server's `security.allow_private_registries`. |
@@ -145,6 +146,7 @@ to the host's cron expression.
 | `DIM_TRUSTED_PROXIES` | server | Overrides `security.trusted_proxies`, comma separated (e.g. `172.16.0.0/12,::1`). An unusable entry ends the start. |
 | `DIM_STATUS_TOKEN`, `DIM_STATUS_TOKEN_FILE` | server | Overrides `statusToken`; `_FILE` names a file that holds it (a Docker secret). Setting both, or a value shorter than 32 characters, ends the start. |
 | `DIM_CLIENT_PORT` | agent | Overrides `listenPort` — handy with `network_mode: host`, where a compose port mapping does not apply. |
+| `DIM_CLIENT_HOST` | agent | Overrides `listenHost` — the one IP address the agent listens on instead of every interface. |
 | `DIM_CLIENT_DATA_DIR` | agent | Where the agent keeps its state (default `/app/client/data`). Only needed outside the shipped image. |
 | `DIM_REGISTRATION_SECRET` | agent | A secret the **Add Client** wizard accepts instead of the setup PIN, for unattended rollouts. Remove it once the agent is registered. |
 | `DIM_REGISTRATION_SECRET_FILE` | agent | The same, read from a file such as a Docker secret. Setting both, or a file that is empty or unreadable, ends the start. |
