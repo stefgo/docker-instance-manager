@@ -9,3 +9,10 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Fixed
+
+- **Stopping containers is asked like a deletion.** The question before stopping one
+  container or a selection now has a red button, and — once the UI library update that lets
+  dialogs answer to Return is in — Return there cancels instead of stopping. Nothing is lost
+  by a stop, but what the containers serve is gone until they start again.
