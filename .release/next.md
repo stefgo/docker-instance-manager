@@ -16,3 +16,6 @@ Nothing inside an HTML comment is published.
   container or a selection now has a red button, and — once the UI library update that lets
   dialogs answer to Return is in — Return there cancels instead of stopping. Nothing is lost
   by a stop, but what the containers serve is gone until they start again.
+- **Escape in "Add Client" no longer throws away what was typed.** It left the wizard even
+  from inside a field and without a question. Now Escape, Cancel and the sidebar ask first
+  once anything has been entered, as every editor does.

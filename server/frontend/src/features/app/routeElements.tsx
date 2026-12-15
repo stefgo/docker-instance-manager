@@ -6,7 +6,6 @@ import type { Client } from "@dim/shared";
 import Login from "../../pages/Login";
 import { NotFoundCard } from "../../components/NotFoundCard";
 import { useAuth } from "../auth/AuthContext";
-import { useBackPath } from "../../hooks/useBackPath";
 import { NotFoundError } from "../../lib/notFound";
 import { ROUTES, paths } from "../../lib/paths";
 import {
@@ -97,19 +96,15 @@ export function ClientsRoute() {
 }
 
 export function AddClientRoute() {
-    const navigate = useNavigate();
-    const back = useBackPath();
     const { mutateAsync: createInboundClient } = useCreateInboundClient();
     const { mutateAsync: createOutboundClient } = useCreateOutboundClient();
 
+    // Leaving -- back to the list, or on to the client it created -- is the wizard's own,
+    // through its unsaved-changes guard.
     return (
         <AddClientWizard
-            onClose={() => navigate(back)}
             onCreateInbound={(data) => createInboundClient(data)}
             onCreateOutbound={(data) => createOutboundClient(data)}
-            // Replaces the wizard in the history: Back from the new client goes to the list,
-            // not into a wizard whose token is gone.
-            onInboundCreated={(clientId) => navigate(paths.client(clientId), { replace: true })}
         />
     );
 }

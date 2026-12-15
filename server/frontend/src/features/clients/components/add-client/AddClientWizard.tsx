@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import {
     CONNECTION_MODE,
@@ -7,6 +7,8 @@ import {
 } from "@dim/shared";
 import { Card, Wizard, WizardStep } from "@stefgo/react-ui-components";
 import { getErrorMessage } from "../../../../utils";
+import { useUnsavedChangesGuard } from "../../../../hooks/useUnsavedChangesGuard";
+import { paths } from "../../../../lib/paths";
 import { RegistrationTokenModal } from "../RegistrationTokenModal";
 import { StepConnectionMode } from "./steps/StepConnectionMode";
 import { StepInboundDetails } from "./steps/StepInboundDetails";
@@ -15,8 +17,6 @@ import { useAddClientForm } from "./useAddClientForm";
 import { HeaderBreadcrumb } from "../../../app/HeaderBreadcrumb";
 
 interface AddClientWizardProps {
-    /** Leaves the flow without a client. */
-    onClose: () => void;
     /** Creates the inbound client, which then waits for its agent, and its token. */
     onCreateInbound: (data: CreateInboundClient) => Promise<CreatedInboundClient>;
     onCreateOutbound: (data: {
@@ -24,8 +24,6 @@ interface AddClientWizardProps {
         outboundTargetAddress: string;
         registrationSecret: string;
     }) => Promise<void>;
-    /** Leaves the flow onto the inbound client it created, once its token has been seen. */
-    onInboundCreated: (clientId: string) => void;
 }
 
 /**
@@ -38,30 +36,23 @@ interface AddClientWizardProps {
  * things — a token to carry to another machine, or a connection attempt that may fail with
  * a reason worth reading — and that is more than a dialog should hold.
  */
-export const AddClientWizard = ({
-    onClose,
-    onCreateInbound,
-    onCreateOutbound,
-    onInboundCreated,
-}: AddClientWizardProps) => {
+export const AddClientWizard = ({ onCreateInbound, onCreateOutbound }: AddClientWizardProps) => {
     const form = useAddClientForm();
     const [step, setStep] = useState(0);
     const [isFinishing, setIsFinishing] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [created, setCreated] = useState<CreatedInboundClient | null>(null);
 
-    // The listener sits on `window`, one level further out than menus and dialogs, which
-    // listen on `document` and stop the event there: an open select closes itself without
-    // taking the wizard with it. It is off while the token is on screen -- that dialog
-    // refuses Escape of its own accord, because the token is shown exactly once.
-    useEffect(() => {
-        if (created) return;
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", onKeyDown);
-        return () => window.removeEventListener("keydown", onKeyDown);
-    }, [created, onClose]);
+    // Escape is used up while the token is on screen: that dialog refuses Escape of its
+    // own accord, because the token is shown exactly once.
+    const hasToken = created !== null;
+    const holdOnEscape = useCallback(() => hasToken, [hasToken]);
+    // Escape, Cancel and the sidebar all leave through the guard, which asks first once
+    // anything has been entered. Once the client exists the fields have done their work;
+    // there is nothing left to lose.
+    const { close, leave } = useUnsavedChangesGuard(form.isDirty && !hasToken, "newClient", {
+        onEscape: holdOnEscape,
+    });
 
     const isInbound = form.mode === CONNECTION_MODE.INBOUND;
 
@@ -84,7 +75,7 @@ export const AddClientWizard = ({
                     outboundTargetAddress: form.targetAddress.trim(),
                     registrationSecret: form.registrationSecret.trim(),
                 });
-                onClose();
+                leave();
             }
         } catch (e: unknown) {
             // The wizard stays on the step, next to the button that retries it. For the
@@ -130,7 +121,7 @@ export const AddClientWizard = ({
                     steps={steps}
                     value={step}
                     onChange={setStep}
-                    onCancel={onClose}
+                    onCancel={close}
                     onFinish={finish}
                     finishLabel={isInbound ? "Add Client & Generate Token" : "Add Client"}
                     finishIcon={Plus}
@@ -139,11 +130,13 @@ export const AddClientWizard = ({
                 />
             </Card>
 
+            {/* Closing it opens the new client's page, in place of the wizard in the history:
+                Back from there goes to the list, not into a wizard whose token is gone. */}
             {created && (
                 <RegistrationTokenModal
                     token={created.token}
                     expiresAt={created.expiresAt}
-                    onClose={() => onInboundCreated(created.id)}
+                    onClose={() => leave(paths.client(created.id), { replace: true })}
                 />
             )}
         </>
