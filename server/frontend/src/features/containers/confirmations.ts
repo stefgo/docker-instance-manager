@@ -27,8 +27,12 @@ export function describeRemoveContainer(node: ContainerTreeNode): ConfirmOptions
 
 /**
  * Start and stop of one instance, for the container page, whose buttons sit in the open
- * rather than behind a menu. Stop is not a danger: nothing is lost, but what the container
- * serves is gone until it starts again.
+ * rather than behind a menu.
+ *
+ * Stop is a danger although nothing is lost: what the container serves is gone until it
+ * starts again. The variant decides where focus starts in the dialog -- on Cancel for a
+ * danger -- so a reflexive Return does not take a service down. Start stays primary: Return
+ * confirms it.
  */
 export function describeStartContainer(node: ClientNode): ConfirmOptions {
     return {
@@ -43,6 +47,7 @@ export function describeStopContainer(node: ClientNode): ConfirmOptions {
         title: `Stop container "${node.containerName}" on ${node.clientName}?`,
         description: "Whatever the container serves is unavailable until it is started again. Its data is kept.",
         confirmLabel: "Stop container",
+        variant: "danger",
     };
 }
 
@@ -78,5 +83,6 @@ export function describeStopSelection(instances: readonly { clientId: string }[]
         description: "Nothing is lost, but what the containers serve is gone until they are started again."
             + leftOfSelection(instances.length, selected, "the others are not running or their host is offline."),
         confirmLabel: "Stop containers",
+        variant: "danger",
     };
 }

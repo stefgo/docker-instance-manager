@@ -15,6 +15,10 @@ describe("describeStartSelection", () => {
     it("sets what it reaches against what is picked", () => {
         expect(describeStartSelection(on("a"), 4).description).toContain("1 of the 4 selected containers is reached");
     });
+
+    it("is no danger, so Return confirms it", () => {
+        expect(describeStartSelection(on("a"), 1).variant).toBeUndefined();
+    });
 });
 
 describe("describeStopSelection", () => {
@@ -24,5 +28,10 @@ describe("describeStopSelection", () => {
 
     it("sets what it reaches against what is picked", () => {
         expect(describeStopSelection(on("a", "a"), 5).description).toContain("2 of the 5 selected containers are reached");
+    });
+
+    // Focus starts on Cancel for a danger: a reflexive Return takes no service down.
+    it("is a danger, so Return cancels it", () => {
+        expect(describeStopSelection(on("a"), 1).variant).toBe("danger");
     });
 });
