@@ -55,8 +55,6 @@ export interface AgentSessionOptions {
     onAuthenticated?: (version: string | null) => void;
     /** Called once per failed handshake, with the reason it failed. */
     onAuthFailed?: (reason: AuthFailureReason) => void;
-    /** Called after an authenticated connection has been torn down. */
-    onClose?: () => void;
 }
 
 /**
@@ -96,7 +94,6 @@ export function attachAgentSession(options: AgentSessionOptions): void {
         log,
         onAuthenticated,
         onAuthFailed,
-        onClose,
     } = options;
 
     let isAuthenticated = false;
@@ -183,7 +180,6 @@ export function attachAgentSession(options: AgentSessionOptions): void {
                     },
                 });
                 ProxyService.broadcastClientUpdate();
-                onClose?.();
             });
         } catch (err) {
             log.error({ clientId, err }, "Error processing agent message");
