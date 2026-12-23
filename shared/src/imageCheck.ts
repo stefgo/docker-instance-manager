@@ -21,9 +21,28 @@ export function parsePlatform(value: string): ImagePlatform | undefined {
  * index digest an update check compares against, and the key a check result is cached by.
  */
 export function localDigestOf(repoTag: string, repoDigests: string[]): string | null {
-    const refName = repoTag.split(":")[0];
-    const entry = repoDigests.find((d) => d.startsWith(refName + "@"));
+    const wanted = repositoryKey(repoTag);
+    const entry = repoDigests.find((d) => repositoryKey(d) === wanted);
     return entry ? entry.split("@")[1] ?? null : null;
+}
+
+/** Registry and repository of a reference, without tag and digest: what makes two the same. */
+function repositoryKey(ref: string): string {
+    const { registry, name } = parseRepoTag(ref);
+    return `${registry}/${name}`;
+}
+
+/**
+ * A reference the way Docker lists the image it names: `docker.io/library/nginx` is
+ * `nginx:latest`. Everything that looks a container's configured image up among a host's
+ * `repoTags` goes through here. One pinned to a digest, a bare image id and an empty one
+ * name no tag and stay as they are.
+ */
+export function familiarImageRef(ref: string): string {
+    if (ref === "" || ref.includes("@") || ref.startsWith("sha256:")) return ref;
+    const { registry, name, tag } = parseRepoTag(ref);
+    if (registry !== DOCKER_HUB) return `${registry}/${name}:${tag}`;
+    return `${name.replace(/^library\//, "")}:${tag}`;
 }
 
 /**
@@ -57,6 +76,11 @@ export function isImageInUse(image: Pick<DockerImage, "id">, inUse: Set<string>)
     return inUse.has(normalizeImageId(image.id));
 }
 
+/** The API host of Docker Hub, which answers for every image that names no registry. */
+const DOCKER_HUB = "registry-1.docker.io";
+/** What Docker Hub is called in a reference. */
+const DOCKER_HUB_NAMES = new Set(["docker.io", "index.docker.io", DOCKER_HUB]);
+
 export interface ParsedRepoTag {
     registry: string;
     name: string;
@@ -74,7 +98,7 @@ export function parseRepoTag(repoTag: string): ParsedRepoTag {
     // Strip digest if present (e.g. "nginx@sha256:abc" → "nginx")
     const withoutDigest = repoTag.split("@")[0];
 
-    let registry = "registry-1.docker.io";
+    let registry = DOCKER_HUB;
     let rest = withoutDigest;
 
     const firstSlash = withoutDigest.indexOf("/");
@@ -86,7 +110,7 @@ export function parseRepoTag(repoTag: string): ParsedRepoTag {
             possibleRegistry.includes(":") ||
             possibleRegistry === "localhost"
         ) {
-            registry = possibleRegistry;
+            registry = DOCKER_HUB_NAMES.has(possibleRegistry) ? DOCKER_HUB : possibleRegistry;
             rest = withoutDigest.substring(firstSlash + 1);
         }
     }
@@ -104,7 +128,7 @@ export function parseRepoTag(repoTag: string): ParsedRepoTag {
     }
 
     // Docker Hub official images live under "library/"
-    if (registry === "registry-1.docker.io" && !name.includes("/")) {
+    if (registry === DOCKER_HUB && !name.includes("/")) {
         name = `library/${name}`;
     }
 
@@ -122,5 +146,5 @@ export function registryOf(repoTag: string): string {
 
 /** A registry host as the UI names it; Docker Hub's API host is not what anyone calls it. */
 export function registryLabel(registry: string): string {
-    return registry === "registry-1.docker.io" ? "Docker Hub" : registry;
+    return registry === DOCKER_HUB ? "Docker Hub" : registry;
 }

@@ -5,6 +5,14 @@ upgrading. **Newest first.** The general procedure is in
 [Operations](operations.md#upgrading); the release history is in
 [CHANGELOG.md](https://github.com/stefgo/docker-instance-manager/blob/main/CHANGELOG.md).
 
+## The agent's token was in its log
+
+Up to 1.10.2 the agent logged the address it connects to with its auth token in it. The token is
+masked now.
+
+- **If the agent's logs are collected or read by others, register the agent again** once it is
+  upgraded; the old token stops working with it. Old log files still contain the old one.
+
 ## A config.yaml with a syntax error stops the start
 
 A `config.yaml` with a syntax error -- a key that is there twice, a tab used as indentation, a

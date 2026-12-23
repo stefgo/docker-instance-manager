@@ -6,6 +6,7 @@ import {
     ImagePlatform,
     HOST_SCHEDULE,
     ProjectAssignment,
+    familiarImageRef,
     projectScheduleKey as scheduleKeyOfProject,
     resolveAssignment,
 } from "@dim/shared";
@@ -69,7 +70,9 @@ export function resolveImage(
     images: DockerImage[],
 ): { imageRef: string; repoDigests: string[]; tagImageId: string | null; platform?: ImagePlatform } {
     const imageRef = container.configImage ?? container.image;
-    const image = images.find((img) => img.repoTags.includes(imageRef));
+    // Docker lists `nginx:latest`, whatever way the container spells it.
+    const listed = familiarImageRef(imageRef);
+    const image = images.find((img) => img.repoTags.includes(listed));
     // The platform comes from the image the container runs, which after a pull is no
     // longer the one the tag points to; both are built for the same platform unless
     // somebody pulled the tag for another one.

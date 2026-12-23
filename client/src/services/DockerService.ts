@@ -12,11 +12,13 @@ import {
     DockerActionResult,
     ActivitySubject,
     containerNameOf,
+    familiarImageRef,
 } from "@dim/shared";
 import { logger } from "@dim/shared/node";
 import { config } from "../core/Config.js";
 import { WorkGate, WorkGateClosedError } from "../core/WorkGate.js";
 import { isOwnContainer, spawnHelperContainer } from "./SelfUpdateService.js";
+import { roleHere } from "./OwnContainer.js";
 import { buildCreateOptions, imageConfigOf } from "./ContainerConfig.js";
 import { ActivityService, CorrelationScope, HealthWait } from "./ActivityService.js";
 import { DockerEvent, mapDockerEvent } from "./DockerEventMapper.js";
@@ -489,18 +491,20 @@ export class DockerService {
         docker: Dockerode = createDockerode(),
         scope?: CorrelationScope,
     ): Promise<{ previousId: string | null; currentId: string | null }> {
-        scope?.covers(target);
-        const previousId = await localImageId(docker, target);
-        logger.debug(`Pulling image ${target} (Id: ${previousId})`);
+        // With its tag spelled out: without one, Docker pulls every tag of the repository.
+        const ref = familiarImageRef(target);
+        scope?.covers(target, ref);
+        const previousId = await localImageId(docker, ref);
+        logger.debug(`Pulling image ${ref} (Id: ${previousId})`);
         await new Promise<void>((resolve, reject) => {
-            docker.pull(target, (err: Error | null, stream: NodeJS.ReadableStream) => {
+            docker.pull(ref, (err: Error | null, stream: NodeJS.ReadableStream) => {
                 if (err) return reject(err);
                 docker.modem.followProgress(stream, (err2: Error | null) => {
                     if (err2) reject(err2); else resolve();
                 });
             });
         });
-        return { previousId, currentId: await localImageId(docker, target) };
+        return { previousId, currentId: await localImageId(docker, ref) };
     }
 
     /**
@@ -523,11 +527,24 @@ export class DockerService {
         const name = info.Name.replace(/^\//, "");
         const ref = image ?? info.Config.Image;
         scope?.covers(name, info.Id);
+        const role = roleHere(info);
+        if (role === "unclear") {
+            const error =
+                "This may be the container this agent runs in, and it cannot tell. Recreate it on the host, with Docker Compose for example.";
+            UpdateHistoryService.reportFailure({
+                containerName: name,
+                containerId: info.Id,
+                imageRef: ref,
+                error,
+                cause: scope ?? null,
+            });
+            throw new Error(error);
+        }
         // The update this recreate causes is credited to the run or action -- also when the
         // container is this agent's own, whose successor is the one to see it.
         if (scope) UpdateHistoryService.expect(name, scope);
 
-        if (isOwnContainer(info.Id)) {
+        if (role === "self") {
             logger.info("Self-update detected: handing over to a helper container");
             // The scope's id goes with it, so the outcome the next agent reports joins this
             // action or run. A request that joins a self-update already waiting has its own
@@ -597,7 +614,7 @@ export class DockerService {
             if (wanted && !wanted.has(c.id)) return false;
             if (!force && currentId && c.imageId === currentId) return false;
             const ref = c.configImage ?? c.image;
-            return ref === target || (previousId !== null && c.imageId === previousId);
+            return familiarImageRef(ref) === familiarImageRef(target) || (previousId !== null && c.imageId === previousId);
         });
         // Its own container ends this process, so it goes last.
         affected.sort((a, b) => Number(isOwnContainer(a.id)) - Number(isOwnContainer(b.id)));
@@ -623,7 +640,7 @@ export class DockerService {
             const { containers } = await this.getState();
             for (const c of containers) {
                 if (wanted && !wanted.has(c.id)) continue;
-                if ((c.configImage ?? c.image) !== target) continue;
+                if (familiarImageRef(c.configImage ?? c.image) !== familiarImageRef(target)) continue;
                 UpdateHistoryService.reportFailure({
                     containerName: containerNameOf(c),
                     containerId: c.id,

@@ -29,6 +29,21 @@ that are never closed: such a file kept working so far and does not any more.
 - An agent that keeps refusing is tried less and less often, up to once a minute, instead of
   every five seconds.
 
+### Updates find every image and the agent finds itself
+
+- Containers whose image is written with a registry port (`registry:5000/app`), with
+  `docker.io/` in front or without a tag are now matched with their image. Until now no update
+  was found for them, or auto-update passed them over.
+- An agent that runs with `network_mode: host` or a `hostname:` of its own recognises its own
+  container and updates it through its helper. Until now it could stop itself halfway through
+  the update and stay gone. Where an agent cannot tell, it refuses and says so.
+
+### The agent's log no longer contains its token
+
+The agent wrote its auth token to the log with every connection. **Whoever can read those logs
+could have used it**: after the upgrade, issue a new one by registering the agent again if its
+logs are collected or shared.
+
 ### Dependency updates
 
 - `semver` 7.5.4 → 7.8.6

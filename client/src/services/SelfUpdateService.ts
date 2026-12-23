@@ -1,4 +1,3 @@
-import fs from "fs";
 import Dockerode from "dockerode";
 import { DEFAULT_SELF_UPDATE_VERIFY_SECONDS } from "@dim/shared";
 import { logger } from "@dim/shared/node";
@@ -7,6 +6,7 @@ import { readJsonFile, removeDataFile, writeJsonFile } from "../core/DataStore.j
 import { VERSION } from "../core/Version.js";
 import { createDockerode } from "./DockerService.js";
 import { buildCreateOptions, imageConfigOf } from "./ContainerConfig.js";
+import { ownContainerId, sameContainer } from "./OwnContainer.js";
 import { ActivityService } from "./ActivityService.js";
 import { UpdateHistoryService } from "./UpdateHistoryService.js";
 import {
@@ -33,27 +33,9 @@ const VERIFY_POLL_MS = 2_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * Returns the own container ID if running inside Docker, otherwise null.
- * Docker sets HOSTNAME to the container ID by default.
- */
-function getOwnContainerId(): string | null {
-    try {
-        if (!fs.existsSync("/.dockerenv")) return null;
-    } catch {
-        return null;
-    }
-    return process.env.HOSTNAME || null;
-}
-
-/**
- * Checks whether a given container ID matches this process's container.
- * Uses prefix match since HOSTNAME may be the short ID (12 chars).
- */
+/** Checks whether a given container ID matches this process's container. */
 export function isOwnContainer(containerId: string): boolean {
-    const ownId = getOwnContainerId();
-    if (!ownId) return false;
-    return containerId.startsWith(ownId) || ownId.startsWith(containerId);
+    return sameContainer(containerId, ownContainerId());
 }
 
 function message(err: unknown): string {
@@ -81,8 +63,8 @@ export async function spawnHelperContainer(
     correlationId: string | null,
 ): Promise<{ exited: Promise<unknown> }> {
     const docker = createDockerode();
-    const ownId = getOwnContainerId();
-    if (!ownId) throw new Error("Cannot spawn helper: not running in Docker");
+    const ownId = ownContainerId();
+    if (!ownId) throw new Error("Cannot spawn helper: the agent's own container is not known");
 
     const ownInfo = await docker.getContainer(ownId).inspect();
     const ownName = ownInfo.Name.replace(/^\//, "");
@@ -185,7 +167,9 @@ export async function executeHelperMode(): Promise<never> {
     let newImageId: string;
     try {
         oldInfo = await docker.getContainer(oldContainerName).inspect();
-        const ownInfo = await docker.getContainer(process.env.HOSTNAME!).inspect();
+        const ownId = ownContainerId();
+        if (!ownId) throw new Error("The helper cannot tell which container it runs in");
+        const ownInfo = await docker.getContainer(ownId).inspect();
         newImage = ownInfo.Config.Image;
         newImageId = ownInfo.Image;
         logger.info({ container: oldContainerName, newImage }, "Inspected old container and new image");

@@ -1,4 +1,4 @@
-import { imagePatternHasTag, splitImageRef } from "@dim/shared";
+import { familiarImageRef, imagePatternHasTag } from "@dim/shared";
 
 /** A digest that a check is keyed by, whether it arrives as `repo@sha256:…` or bare. */
 export const toDigest = (d: string): string => (d.includes("@") ? d.slice(d.indexOf("@") + 1) : d);
@@ -28,17 +28,15 @@ export const isCheckingImage = (
  */
 export const imageRefKey = (ref: string): string => {
     if (!ref || ref.includes("@")) return "";
-    const { repository, tag } = splitImageRef(ref);
-    return `${repository}:${tag}`.toLowerCase();
+    return familiarImageRef(ref).toLowerCase();
 };
 
 /**
  * An image reference the way a host lists the image it names: `latest` added where it has
- * no tag. A reference pinned to a digest and an empty one stay as they are. The one place
- * that adds the tag -- a container's `configImage` is compared with `repoTags` through it.
+ * no tag, Docker Hub left out. A reference pinned to a digest and an empty one stay as they
+ * are. The one place that does so -- a container's `configImage` is compared with `repoTags` through it.
  */
-export const normalizeImageRef = (ref: string): string =>
-    ref === "" || ref.includes("@") || imagePatternHasTag(ref) ? ref : `${ref}:latest`;
+export const normalizeImageRef = familiarImageRef;
 
 /**
  * Whether a registry can be asked about a reference: only by its tag. One pinned to a

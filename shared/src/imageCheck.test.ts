@@ -4,6 +4,7 @@ import {
     imageCheckTargetKey,
     imageIdsInUse,
     isImageInUse,
+    familiarImageRef,
     localDigestOf,
     parsePlatform,
     parseRepoTag,
@@ -97,6 +98,33 @@ describe("imageIdsInUse and isImageInUse", () => {
 
     it("skips a container without an image id", () => {
         expect(imageIdsInUse([{ imageId: "" }]).size).toBe(0);
+    });
+});
+
+describe("localDigestOf with a registry", () => {
+    it("reads a port as part of the registry, not as a tag", () => {
+        expect(localDigestOf("registry:5000/team/app:2", ["registry:5000/team/app@sha256:abc"])).toBe("sha256:abc");
+        expect(localDigestOf("localhost:5000/app", ["localhost:5000/other@sha256:abc"])).toBeNull();
+    });
+
+    it("knows Docker Hub by all its names", () => {
+        for (const ref of ["nginx", "library/nginx:1", "docker.io/nginx:1", "docker.io/library/nginx:1"]) {
+            expect(localDigestOf(ref, ["nginx@sha256:abc"]), ref).toBe("sha256:abc");
+        }
+    });
+});
+
+describe("familiarImageRef", () => {
+    it("writes a reference the way Docker lists the image", () => {
+        expect(familiarImageRef("docker.io/library/nginx")).toBe("nginx:latest");
+        expect(familiarImageRef("index.docker.io/owner/app:2")).toBe("owner/app:2");
+        expect(familiarImageRef("nginx:1.27")).toBe("nginx:1.27");
+        expect(familiarImageRef("registry:5000/library/app")).toBe("registry:5000/library/app:latest");
+        expect(familiarImageRef("localhost/app:1")).toBe("localhost/app:1");
+    });
+
+    it("leaves alone what names no tag", () => {
+        for (const ref of ["", "sha256:abc", "nginx:1.27@sha256:abc"]) expect(familiarImageRef(ref)).toBe(ref);
     });
 });
 

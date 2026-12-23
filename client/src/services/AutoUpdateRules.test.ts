@@ -132,6 +132,23 @@ describe("resolveImage", () => {
         });
     });
 
+    it("finds the image however the container spells its reference", () => {
+        const latest = image({ repoTags: ["nginx:latest"] });
+        for (const configImage of ["nginx", "docker.io/library/nginx", "docker.io/nginx:latest"]) {
+            const resolved = resolveImage(container({ configImage }), [latest]);
+            expect(resolved.tagImageId, configImage).toBe("sha256:aaa");
+            // What the container is recreated with stays as it was written.
+            expect(resolved.imageRef).toBe(configImage);
+        }
+        const local = image({ repoTags: ["registry:5000/app:1"] });
+        expect(resolveImage(container({ configImage: "registry:5000/app:1" }), [local]).tagImageId).toBe("sha256:aaa");
+    });
+
+    it("does not take a pinned image for the tag it once had", () => {
+        const pinned = container({ configImage: "nginx:1.27@sha256:abc" });
+        expect(resolveImage(pinned, [image()]).tagImageId).toBeNull();
+    });
+
     it("falls back to the image the container reports", () => {
         expect(resolveImage(container(), [image()]).imageRef).toBe("nginx:1.27");
     });

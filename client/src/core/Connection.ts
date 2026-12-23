@@ -444,7 +444,11 @@ export class Connection {
         wsUrl.searchParams.set("clientId", identity.clientId);
         wsUrl.searchParams.set("token", identity.authToken);
 
-        logger.info(`Connecting to ${wsUrl.toString()}...`);
+        // The URL carries the auth token; the log gets it without, since logs travel further
+        // than this host (`docker logs`, a collector).
+        const logUrl = new URL(wsUrl);
+        logUrl.searchParams.set("token", "***");
+        logger.info(`Connecting to ${logUrl.toString()}...`);
 
         // Explicit rather than inherited from the process: the certificate check used to
         // depend on whether the web UI had set NODE_TLS_REJECT_UNAUTHORIZED earlier.

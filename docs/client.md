@@ -45,6 +45,7 @@ client/src/
 │   ├── AutoUpdateService.ts   # The host's own auto-update: schedules, registry check, catch-up
 │   ├── AutoUpdateSummary.ts   # The schedules folded into one last and next run, as pure functions
 │   ├── ContainerConfig.ts     # The create options a container is recreated from
+│   ├── OwnContainer.ts        # Which container the agent itself runs in
 │   ├── DockerEventMapper.ts   # One Docker event -> the activity event it stands for
 │   ├── DockerService.ts       # Dockerode wrapper: state snapshots, actions, event stream
 │   ├── EventCursor.ts         # How far the event stream has been read; its lines, cut out of chunks
@@ -398,7 +399,7 @@ schedule; one `node-cron` cannot read is logged and left unplanned.
 
 Allows the agent to update its own container without breaking the WebSocket round-trip:
 
-1. Detects that the action target is the agent's own container (via `/.dockerenv` + `HOSTNAME`).
+1. Detects that the action target is the agent's own container (`OwnContainer.ts`): its id comes from `/proc/self/mountinfo`, where Docker mounts `/etc/hostname` from the container's own directory, and only failing that from `HOSTNAME` — which with `network_mode: host` or a `hostname:` of its own is no id. Where the id cannot be told, an agent's container (known by `DIM_CONTAINER`) is **not** recreated: the action fails and says so, because the agent might stop itself halfway.
 2. Pulls the new image.
 3. **Waits until nothing else is running** (`WorkGate` in `src/core/WorkGate.ts`, see below).
 4. Spawns a short-lived **helper container** from the new image with `DIM_HELPER_MODE=true` and `DIM_OLD_CONTAINER=<old-id>` in its environment, plus the agent's version, `selfUpdateVerifySeconds` and, as `DIM_CORRELATION_ID`, the id of the action or auto-update run that asked for the update. It gets the agent's binds **and mounts** — the Docker socket and the data directory.
