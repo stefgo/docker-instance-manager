@@ -5,6 +5,19 @@ upgrading. **Newest first.** The general procedure is in
 [Operations](operations.md#upgrading); the release history is in
 [CHANGELOG.md](https://github.com/stefgo/docker-instance-manager/blob/main/CHANGELOG.md).
 
+## A config.yaml with a syntax error stops the start
+
+A `config.yaml` with a syntax error -- a key that is there twice, a tab used as indentation, a
+quote that is never closed -- used to be read as far as possible, and the rest was lost
+without a word. Server and agent now end the start and log the line:
+
+```
+Invalid config.yaml -- line 12, column 1: this key is there twice
+```
+
+- **Check the file before upgrading**; one that worked in spite of such an error does not any
+  more. Correct the line and start again. Nothing in the file is changed.
+
 ## The update history starts with the updated agents
 
 The server keeps a history of container updates, which the agents report. Nothing is carried

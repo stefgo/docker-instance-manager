@@ -17,6 +17,9 @@ process with a log line naming the field, for example:
 Invalid config.yaml -- security.hsts: Invalid input: expected boolean, received string
 ```
 
+A syntax error -- a key that is there twice, a tab used as indentation -- stops it as well, and
+the line is named.
+
 Unknown keys are kept and cause no error. The server logs a warning for each one at
 startup (`Unknown key in config.yaml -- ignored`), so a misspelled key does not leave its
 default in force unnoticed; the agent does not. An empty file is valid for both: every key has a
