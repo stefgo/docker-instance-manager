@@ -50,6 +50,12 @@ configuration unchanged. It is scoped to where you click it:
 
 ![A container page with an update available](../assets/screenshots/container-instance-dark.png)
 
+The old container is only set aside at first. If the new one ends with an error in its first ten
+seconds or reports *unhealthy*, it is removed, the old one is put back and started, and the
+update is reported as failed. That brings back the container, **not its data**: a new version
+that has already converted its database may leave data the old version cannot read, so a backup
+before a major update still matters. A container started with `--rm` has no way back.
+
 What happened — stop, recreate, start, healthy or not — appears in the activity list as one
 group per click; see [Activity](activity.md).
 

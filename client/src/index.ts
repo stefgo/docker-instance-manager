@@ -2,7 +2,9 @@ import { Connection } from "./core/Connection.js";
 import { startWebServer, stopWebServer } from "./web/server.js";
 import { logger } from "@dim/shared/node";
 import { executeHelperMode, reportSelfUpdateOutcome } from "./services/SelfUpdateService.js";
-import { DockerService } from "./services/DockerService.js";
+import { WorkGate } from "./core/WorkGate.js";
+import { ContainerReplacement } from "./services/ContainerReplacement.js";
+import { createDockerode, DockerService } from "./services/DockerService.js";
 import { ActivityService } from "./services/ActivityService.js";
 import { UpdateHistoryService } from "./services/UpdateHistoryService.js";
 import { PolicyService } from "./services/PolicyService.js";
@@ -18,6 +20,9 @@ if (process.env.DIM_HELPER_MODE === "true") {
     executeHelperMode();
 } else {
     await DockerService.assertMinApiVersion();
+
+    // Before anything can touch a container: what the last run left halfway is settled first.
+    await ContainerReplacement.recover(createDockerode());
 
     // Which routes it serves -- and whether it starts at all -- follows from config.yaml;
     // see getWebRoutes(). Awaited so the process handlers below are only in place once
@@ -49,6 +54,8 @@ if (process.env.DIM_HELPER_MODE === "true") {
     // Handle graceful shutdown
     const shutdown = async () => {
         logger.info("Received shutdown signal, terminating client...");
+        // Well inside the ten seconds Docker waits before it kills the process.
+        await WorkGate.settle(5_000);
         // Before anything else: whatever the server has not acknowledged is only in memory
         // and in a write that may still be pending, and this process is about to end.
         ActivityService.persistNow();

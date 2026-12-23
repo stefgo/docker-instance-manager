@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { ContainerUpdateSchema, type ContainerUpdate, type DockerState } from "@dim/shared";
+import { ContainerUpdateSchema, containerNameOf, type ContainerUpdate, type DockerState } from "@dim/shared";
 import { logger } from "@dim/shared/node";
 import { AckQueue } from "../core/AckQueue.js";
 import { readJsonFile, writeJsonFile } from "../core/DataStore.js";
@@ -66,9 +66,18 @@ export class UpdateHistoryService {
         if (changed) writeJsonFile(MEMORY_FILE, next);
     }
 
-    /** Compares a state the agent has read with the memory and reports what was updated. */
-    static observe(state: Pick<DockerState, "containers" | "images">): void {
-        const { updates, next } = detectUpdates(this.load(), state.containers, state.images, Date.now());
+    /**
+     * Compares a state the agent has read with the memory and reports what was updated.
+     * `undecided` names the containers being replaced right now: what they run is no update
+     * until it has turned out to work, and may be taken back.
+     */
+    static observe(state: Pick<DockerState, "containers" | "images">, undecided: ReadonlySet<string> = new Set()): void {
+        const memory = this.load();
+        const settled = state.containers.filter((c) => !undecided.has(containerNameOf(c)));
+        const { updates, next } = detectUpdates(memory, settled, state.images, Date.now());
+        for (const name of undecided) {
+            if (memory[name]) next[name] = memory[name];
+        }
         for (const update of updates) {
             logger.info(
                 { container: update.containerName, from: update.fromImageId, to: update.toImageId, trigger: update.trigger },
@@ -94,9 +103,8 @@ export class UpdateHistoryService {
     }
 
     /**
-     * Reports an update this agent carried out and that failed before a new container took
-     * the old one's place. A container that was created and then failed to start runs the
-     * new image, and the next state reports it as updated.
+     * Reports an update this agent carried out and that failed: the old container is still in
+     * its place, or back in it, and no state shows the attempt.
      */
     static reportFailure(input: FailureInput): void {
         const memory = this.load();

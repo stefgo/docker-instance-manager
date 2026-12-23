@@ -128,6 +128,18 @@ export class WorkGate {
         });
     }
 
+    /**
+     * For a shutdown: accepts nothing more and gives what is under way a moment to finish.
+     * What does not make it is settled at the next start.
+     */
+    static async settle(ms: number): Promise<void> {
+        if (this.state === "open") this.state = "waiting";
+        const deadline = Date.now() + ms;
+        while (this.active > this.parked && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+    }
+
     private static checkIdle(): void {
         if (this.onIdle && this.active <= this.parked) this.onIdle();
     }

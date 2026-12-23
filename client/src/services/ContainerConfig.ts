@@ -24,6 +24,33 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
+ * The host configuration with every volume the container uses named in it. A volume nobody
+ * named -- `VOLUME` in the image, `-v /data` -- is in none of the settings, only among the
+ * mounts, and a container created without it gets a new, empty one: a database started that
+ * way comes up without its data. Docker Compose carries them over the same way.
+ */
+function withKeptVolumes(info: Dockerode.ContainerInspectInfo): Dockerode.HostConfig {
+    const host = info.HostConfig;
+    const volumes = new Map(
+        ((info.Mounts ?? []) as { Type?: string; Name?: string; Destination: string; RW: boolean }[])
+            .filter((m) => m.Type === "volume" && m.Name)
+            .map((m) => [m.Destination, m]),
+    );
+    // `source:/target[:mode]`; a target cannot contain a colon.
+    for (const bind of host.Binds ?? []) volumes.delete(bind.split(":")[1]);
+
+    const mounts = (host.Mounts ?? []).map((mount) => {
+        const used = volumes.get(mount.Target);
+        volumes.delete(mount.Target);
+        return used && mount.Type === "volume" && !mount.Source ? { ...mount, Source: used.Name! } : mount;
+    });
+    for (const [target, used] of volumes) {
+        mounts.push({ Type: "volume", Source: used.Name!, Target: target, ReadOnly: !used.RW });
+    }
+    return mounts.length > 0 ? { ...host, Mounts: mounts } : host;
+}
+
+/**
  * The configuration a container is created from again, on `image`.
  *
  * `inspect` reports a container's configuration merged with the defaults of the image it was
@@ -80,7 +107,7 @@ export function buildCreateOptions(
     if (Object.keys(labels).length > 0) options.Labels = labels;
 
     if (info.Config.ExposedPorts && !sharedNetwork) options.ExposedPorts = info.Config.ExposedPorts;
-    options.HostConfig = info.HostConfig;
+    options.HostConfig = withKeptVolumes(info);
 
     // API ≥ v1.44: all networks can be passed at once in NetworkingConfig.
     const networks = info.NetworkSettings.Networks ?? {};

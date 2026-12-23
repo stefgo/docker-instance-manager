@@ -18,6 +18,7 @@ import { logger } from "@dim/shared/node";
 import { config } from "../core/Config.js";
 import { WorkGate, WorkGateClosedError } from "../core/WorkGate.js";
 import { isOwnContainer, spawnHelperContainer } from "./SelfUpdateService.js";
+import { ContainerReplacement } from "./ContainerReplacement.js";
 import { roleHere } from "./OwnContainer.js";
 import { buildCreateOptions, imageConfigOf } from "./ContainerConfig.js";
 import { ActivityService, CorrelationScope, HealthWait } from "./ActivityService.js";
@@ -309,7 +310,7 @@ export class DockerService {
             const state = await DockerService.getState();
             DockerService.recordReach({ ok: true });
             ActivityService.reconcileHealth(state.containers, mark);
-            UpdateHistoryService.observe(state);
+            UpdateHistoryService.observe(state, ContainerReplacement.names());
             return state;
         },
         (state) => DockerService.onUpdate?.(state),
@@ -352,8 +353,11 @@ export class DockerService {
         ]);
 
         const platforms = await resolveImagePlatforms(images, docker);
+        // One set aside while its successor proves itself is no container of the host's: an
+        // auto-update would find it due by its labels.
+        const present = containers.filter((c) => !ContainerReplacement.isParked(c.Id));
         return {
-            containers: await Promise.all(containers.map((c) => mapContainer(c, docker))),
+            containers: await Promise.all(present.map((c) => mapContainer(c, docker))),
             images: images.map((img) => mapImage(img, platforms.get(img.Id))),
             volumes: (volumesResp.Volumes || []).map(mapVolume),
             networks: (networks as Dockerode.NetworkInspectInfo[]).map(mapNetwork),
@@ -559,15 +563,20 @@ export class DockerService {
         if (wasRunning) scope?.expect(`container.started:${name}`);
 
         logger.debug(`Recreating container ${info.Id} (${name}) with image ${ref}`);
-        let created: Dockerode.Container;
         try {
-            if (wasRunning) await container.stop().catch(() => {});
-            await container.remove({ force: true });
-            created = await docker.createContainer(options);
+            if (info.HostConfig.AutoRemove) {
+                // Started with --rm: Docker removes it as it stops, so it cannot be set aside.
+                if (wasRunning) await container.stop().catch(() => {});
+                await container.remove({ force: true }).catch(() => {});
+                const created = await docker.createContainer(options);
+                if (wasRunning) await startWithHealth(created, scope, () => created.start());
+            } else {
+                await ContainerReplacement.replace(docker, info, options, (created) =>
+                    startWithHealth(created, scope, () => created.start()),
+                );
+            }
         } catch (err) {
-            // No new container took the old one's place, so no state will ever show this
-            // update. One that was created and then fails to start runs the new image, and
-            // the next state reports it.
+            // The old container is back in its place, so no state will ever show this update.
             UpdateHistoryService.reportFailure({
                 containerName: name,
                 containerId: info.Id,
@@ -576,9 +585,11 @@ export class DockerService {
                 cause: scope ?? null,
             });
             throw err;
+        } finally {
+            // Read again: the states up to here left this container out as undecided.
+            this.pushState();
         }
-        if (wasRunning) await startWithHealth(created, scope, () => created.start());
-        logger.debug(`Container ${name} recreated as ${created.id}`);
+        logger.debug(`Container ${name} recreated`);
     }
 
     /**
@@ -687,12 +698,15 @@ export class DockerService {
             docker.listContainers({ all: true, filters: { status: ["created", "exited", "dead"] } }),
             docker.listImages({ filters: { dangling: ["true"] } }),
         ]);
-        for (const c of stopped) scope.covers(c.Id, ...(c.Names ?? []));
+        if (!ContainerReplacement.isPending()) for (const c of stopped) scope.covers(c.Id, ...(c.Names ?? []));
         for (const img of dangling) scope.covers(img.Id);
 
         // One after the other, in the order the Docker CLI uses: a removed container frees
         // the networks and images it held.
-        const containers = await docker.pruneContainers();
+        // A container set aside for an update is stopped, too, and the only way back.
+        const keepStopped = ContainerReplacement.isPending();
+        if (keepStopped) logger.info("Not pruning stopped containers while one is being recreated");
+        const containers = keepStopped ? { ContainersDeleted: null, SpaceReclaimed: 0 } : await docker.pruneContainers();
         const networks = await docker.pruneNetworks();
         const images = await docker.pruneImages({ filters: { dangling: ["true"] } });
         const cache = await docker.pruneBuilder();

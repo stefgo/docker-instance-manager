@@ -29,6 +29,31 @@ describe("buildCreateOptions", () => {
         expect(options.NetworkingConfig).toEqual({ EndpointsConfig: { bridge: {} } });
     });
 
+    it("keeps the volumes nobody named, and leaves the named ones to their settings", () => {
+        const info = inspect();
+        Object.assign(info, {
+            HostConfig: {
+                NetworkMode: "bridge",
+                Binds: ["config:/etc/app:ro", "/srv/data:/srv"],
+                Mounts: [{ Type: "volume", Source: "", Target: "/cache" }, { Type: "volume", Source: "logs", Target: "/logs" }],
+            },
+            Mounts: [
+                { Type: "volume", Name: "config", Destination: "/etc/app", RW: false },
+                { Type: "bind", Source: "/srv/data", Destination: "/srv", RW: true },
+                { Type: "volume", Name: "aaa", Destination: "/cache", RW: true },
+                { Type: "volume", Name: "logs", Destination: "/logs", RW: true },
+                { Type: "volume", Name: "bbb", Destination: "/var/lib/postgresql/data", RW: true },
+            ],
+        });
+        const host = buildCreateOptions(info, "postgres:17", null).HostConfig;
+        expect(host?.Binds).toEqual(["config:/etc/app:ro", "/srv/data:/srv"]);
+        expect(host?.Mounts).toEqual([
+            { Type: "volume", Source: "aaa", Target: "/cache" },
+            { Type: "volume", Source: "logs", Target: "/logs" },
+            { Type: "volume", Source: "bbb", Target: "/var/lib/postgresql/data", ReadOnly: false },
+        ]);
+    });
+
     it("leaves hostname and exposed ports out for a container in another one's network", () => {
         const info = inspect(
             { Hostname: "fedcba987654", ExposedPorts: { "3000/tcp": {} } },

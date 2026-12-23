@@ -29,6 +29,22 @@ that are never closed: such a file kept working so far and does not any more.
 - An agent that keeps refusing is tried less and less often, up to once a minute, instead of
   every five seconds.
 
+### A failed update brings the old container back
+
+Pull & Recreate and auto-update no longer delete the old container first. It is set aside until
+the new one has shown that it runs; if that one ends with an error or reports unhealthy, the old
+container is put back and started. An update that is cut short -- the agent restarted, the host
+rebooted -- is finished or undone when the agent starts again. Each update takes at least ten
+seconds longer for it, and with a health check until the container reports healthy.
+
+This brings back the container, not its data: keep taking backups before major updates.
+
+### Unnamed volumes survive an update
+
+A container whose data lies in a volume without a name -- databases started without a volume of
+their own, for example -- keeps that volume when it is recreated. Until now it got a new, empty
+one, and the data stayed behind in a volume nobody used any more.
+
 ### Updates find every image and the agent finds itself
 
 - Containers whose image is written with a registry port (`registry:5000/app`), with

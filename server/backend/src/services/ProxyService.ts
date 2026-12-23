@@ -47,8 +47,11 @@ interface PendingAction {
     timer: NodeJS.Timeout;
 }
 
-/** How long an action may run on the agent. A pull of a large image takes a while. */
-const DOCKER_ACTION_TIMEOUT_MS = 120_000;
+/**
+ * How long an action may run on the agent. A pull of a large image takes a while, and so does
+ * a recreate: the agent watches each new container before it removes the old one.
+ */
+const DOCKER_ACTION_TIMEOUT_MS = 600_000;
 
 export class ProxyService {
     private static connectedClients = new Map<string, WebSocket>();
@@ -104,7 +107,7 @@ export class ProxyService {
     /**
      * Called when an agent's socket closes. Any action still waiting on that socket fails at
      * once: its answer would have come back over the closed socket, so waiting out the
-     * two-minute timeout only kept the caller -- a dashboard request, an auto-update sweep --
+     * timeout only kept the caller -- a dashboard request, an auto-update sweep --
      * hanging for nothing.
      */
     static unregisterClient(clientId: string, socket: WebSocket) {
