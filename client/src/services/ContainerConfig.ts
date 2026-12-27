@@ -1,3 +1,4 @@
+import path from "node:path";
 import Dockerode from "dockerode";
 
 /** `Config` of a container or an image, read loosely: dockerode's types miss half of it. */
@@ -24,6 +25,12 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
+ * A mount target the way Docker lists it among the mounts. The settings keep it as it was
+ * typed, `/data/` included, and Docker refuses two mounts that differ only in that.
+ */
+const cleanTarget = (target: string): string => path.posix.resolve("/", target);
+
+/**
  * The host configuration with every volume the container uses named in it. A volume nobody
  * named -- `VOLUME` in the image, `-v /data` -- is in none of the settings, only among the
  * mounts, and a container created without it gets a new, empty one: a database started that
@@ -37,11 +44,12 @@ function withKeptVolumes(info: Dockerode.ContainerInspectInfo): Dockerode.HostCo
             .map((m) => [m.Destination, m]),
     );
     // `source:/target[:mode]`; a target cannot contain a colon.
-    for (const bind of host.Binds ?? []) volumes.delete(bind.split(":")[1]);
+    for (const bind of host.Binds ?? []) volumes.delete(cleanTarget(bind.split(":")[1]));
 
     const mounts = (host.Mounts ?? []).map((mount) => {
-        const used = volumes.get(mount.Target);
-        volumes.delete(mount.Target);
+        const target = cleanTarget(mount.Target);
+        const used = volumes.get(target);
+        volumes.delete(target);
         return used && mount.Type === "volume" && !mount.Source ? { ...mount, Source: used.Name! } : mount;
     });
     for (const [target, used] of volumes) {

@@ -9,3 +9,9 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Containers with a trailing slash in a volume path update again
+
+A container whose volume was given as `/data/` instead of `/data` could not be updated since
+1.10.3. Docker refused the new container with "Duplicate mount point", and the old one was
+started again. Its data was never at risk. The fix is in the agent, so update the clients as well.

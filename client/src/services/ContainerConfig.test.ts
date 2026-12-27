@@ -54,6 +54,31 @@ describe("buildCreateOptions", () => {
         ]);
     });
 
+    it("recognises a volume whose target was typed with extra slashes", () => {
+        const info = inspect();
+        const hostConfig = {
+            NetworkMode: "bridge",
+            Binds: ["data:/data/", "sub://srv//sub/:ro"],
+            Mounts: [{ Type: "volume", Source: "logs", Target: "/logs/" }, { Type: "volume", Source: "", Target: "/cache/" }],
+        };
+        Object.assign(info, {
+            HostConfig: hostConfig,
+            Mounts: [
+                { Type: "volume", Name: "data", Destination: "/data", RW: true },
+                { Type: "volume", Name: "sub", Destination: "/srv/sub", RW: false },
+                { Type: "volume", Name: "logs", Destination: "/logs", RW: true },
+                { Type: "volume", Name: "aaa", Destination: "/cache", RW: true },
+            ],
+        });
+        const host = buildCreateOptions(info, "postgres:17", null).HostConfig;
+        expect(host?.Binds).toEqual(hostConfig.Binds);
+        // Nothing twice, and the unnamed one keeps its data.
+        expect(host?.Mounts).toEqual([
+            { Type: "volume", Source: "logs", Target: "/logs/" },
+            { Type: "volume", Source: "aaa", Target: "/cache/" },
+        ]);
+    });
+
     it("leaves hostname and exposed ports out for a container in another one's network", () => {
         const info = inspect(
             { Hostname: "fedcba987654", ExposedPorts: { "3000/tcp": {} } },
