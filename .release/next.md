@@ -15,3 +15,13 @@ Nothing inside an HTML comment is published.
 A container whose volume was given as `/data/` instead of `/data` could not be updated since
 1.10.3. Docker refused the new container with "Duplicate mount point", and the old one was
 started again. Its data was never at risk. The fix is in the agent, so update the clients as well.
+
+### Dialogs keep what was typed
+
+A click beside a form closed it, and everything typed into it was gone. Forms now close only by
+**Cancel**, × or Escape. Three smaller faults went with it:
+
+- A click in a confirmation could also close the dialog below it.
+- Selecting text in a field and letting go of the mouse beside the dialog closed it.
+- When a confirmation and the dialog below it closed at the same moment, the page behind could no
+  longer be scrolled until it was reloaded.
